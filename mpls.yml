@@ -1,0 +1,54 @@
+
+---
+- name: MPLS LDP configuration
+  hosts: routers
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  become: true
+
+  tasks:
+
+    - name: Configure MPLS on R1
+      cisco.ios.ios_config:
+        parents:
+          - interface Ethernet1/1
+        lines:
+          - mpls ip
+      when: inventory_hostname == "R1"
+
+    - name: Configure MPLS on R2
+      cisco.ios.ios_config:
+        parents:
+          - interface Ethernet1/1
+        lines:
+          - mpls ip
+      when: inventory_hostname == "R2"
+
+    - name: Configure LDP on R1
+      cisco.ios.ios_config:
+        parents:
+          - mpls ldp router-id Loopback0 force
+      when: inventory_hostname == "R1"
+
+    - name: Configure LDP on R2
+      cisco.ios.ios_config:
+        parents:
+          - mpls ldp router-id Loopback0 force
+      when: inventory_hostname == "R2"
+
+    - name: Save configurations
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Verify MPLS
+      cisco.ios.ios_command:
+        commands:
+          - show mpls interfaces
+          - show mpls ldp neighbor
+          - show mpls ldp discovery
+          - show mpls forwarding-table
+      register: mpls_status
+
+    - name: Display MPLS status
+      ansible.builtin.debug:
+        var: mpls_status.stdout_lines

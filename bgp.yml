@@ -1,0 +1,47 @@
+
+---
+- name: Configure iBGP between R1 and R2
+  hosts: routers
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  become: true
+
+  tasks:
+
+    - name: Configure BGP on R1
+      cisco.ios.ios_config:
+        parents:
+          - router bgp 65000
+        lines:
+          - bgp router-id 1.1.1.1
+          - neighbor 2.2.2.2 remote-as 65000
+          - neighbor 2.2.2.2 update-source Loopback0
+          - network 1.1.1.0 mask 255.255.255.0
+      when: inventory_hostname == "R1"
+
+    - name: Configure BGP on R2
+      cisco.ios.ios_config:
+        parents:
+          - router bgp 65000
+        lines:
+          - bgp router-id 2.2.2.2
+          - neighbor 1.1.1.1 remote-as 65000
+          - neighbor 1.1.1.1 update-source Loopback0
+          - network 2.2.2.0 mask 255.255.255.0
+      when: inventory_hostname == "R2"
+
+    - name: Save configurations
+      cisco.ios.ios_config:
+        save_when: modified
+
+    - name: Verify BGP
+      cisco.ios.ios_command:
+        commands:
+          - show ip bgp summary
+          - show ip bgp
+          - show ip route bgp
+      register: bgp_status
+
+    - name: Display BGP results
+      ansible.builtin.debug:
+        var: bgp_status.stdout_lines
